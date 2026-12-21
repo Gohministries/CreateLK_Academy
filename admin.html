@@ -61,7 +61,7 @@ label {font-size:13px;font-weight:700}
   padding:30px;
   border-radius:16px;
   width:100%;
-  max-width:400px;
+  max-width:410px;
   box-shadow:0 12px 35px #10204012;
 }
 .login-card h2 {text-align:center;margin-top:0}
@@ -151,6 +151,7 @@ th {background:#f8fafc}
   margin:10px 0;
   background:#eff6ff;
   color:#1e40af;
+  overflow-wrap:anywhere;
 }
 .message.error {background:#fee2e2;color:#991b1b}
 .message.success {background:#dcfce7;color:#166534}
@@ -166,7 +167,12 @@ th {background:#f8fafc}
 .list-item strong {display:block;margin-bottom:5px}
 .editor {min-height:220px}
 hr {border:0;border-top:1px solid var(--line);margin:18px 0}
-
+.error-details {
+  white-space:pre-wrap;
+  font-size:12px;
+  overflow-wrap:anywhere;
+  margin-top:8px;
+}
 @media(max-width:720px) {
   .layout {display:block}
   aside {
@@ -184,46 +190,43 @@ hr {border:0;border-top:1px solid var(--line);margin:18px 0}
 
 <body>
 
-<!-- LOGIN -->
-
 <section id="loginView" class="login">
   <div class="login-card">
+
     <img
       class="logo"
       src="https://assets.createlk.com/CreateLK%20Academy%20Logo.png"
-      alt="CreateLK Academy"
-    >
+      alt="CreateLK Academy">
 
     <h2>Admin Login</h2>
     <p>CreateLK Academy Management</p>
 
     <form id="loginForm">
+
       <label>Email address</label>
       <input
         id="email"
         type="email"
         required
-        autocomplete="username"
-      >
+        autocomplete="username">
 
       <label>Password</label>
       <input
         id="password"
         type="password"
         required
-        autocomplete="current-password"
-      >
+        autocomplete="current-password">
 
       <button id="loginButton" style="width:100%">
         Login to Dashboard
       </button>
+
     </form>
 
     <div id="loginMessage"></div>
+
   </div>
 </section>
-
-<!-- ADMIN APPLICATION -->
 
 <div id="app" class="hidden">
 
@@ -247,11 +250,8 @@ hr {border:0;border-top:1px solid var(--line);margin:18px 0}
 
 <main>
 
-<!-- DASHBOARD -->
-
 <section id="page-overview">
   <h2 class="page-title">Dashboard Overview</h2>
-
   <div id="stats" class="cards"></div>
 
   <div class="panel">
@@ -263,17 +263,13 @@ hr {border:0;border-top:1px solid var(--line);margin:18px 0}
   </div>
 </section>
 
-<!-- STUDENTS -->
-
 <section id="page-students" class="hidden">
   <h2 class="page-title">Student Management</h2>
 
   <div class="panel">
+
     <div class="row">
-      <input
-        id="studentSearch"
-        placeholder="Search by student name or email"
-      >
+      <input id="studentSearch" placeholder="Search by student name or email">
       <button id="searchStudents">Search Students</button>
     </div>
 
@@ -293,10 +289,9 @@ hr {border:0;border-top:1px solid var(--line);margin:18px 0}
         <tbody id="studentsTable"></tbody>
       </table>
     </div>
+
   </div>
 </section>
-
-<!-- CONTENT -->
 
 <section id="page-content" class="hidden">
   <h2 class="page-title">Academy Content Management</h2>
@@ -310,16 +305,12 @@ hr {border:0;border-top:1px solid var(--line);margin:18px 0}
   <div id="contentPanel" class="panel"></div>
 </section>
 
-<!-- ACTIVITY -->
-
 <section id="page-activity" class="hidden">
   <h2 class="page-title">Admin Activity</h2>
   <div class="panel">
     <div id="activityList"></div>
   </div>
 </section>
-
-<!-- SETTINGS -->
 
 <section id="page-settings" class="hidden">
   <h2 class="page-title">Academy Settings</h2>
@@ -343,6 +334,7 @@ hr {border:0;border-top:1px solid var(--line);margin:18px 0}
       <input name="support_email" type="email">
 
       <button>Save Settings</button>
+
     </form>
 
     <div id="settingsMessage"></div>
@@ -355,9 +347,9 @@ hr {border:0;border-top:1px solid var(--line);margin:18px 0}
 
 <script>
 
-// =====================================
-// CLOUDFLARE WORKER API CONNECTION
-// =====================================
+// ====================================
+// WORKER API CONNECTION
+// ====================================
 
 const API = "https://eg-admin.createlk.workers.dev";
 
@@ -368,49 +360,95 @@ let subjects = [];
 let courses = [];
 let lessons = [];
 
-// =====================================
+// ====================================
+// ERROR DISPLAY
+// ====================================
+
+function showError(id, error) {
+
+  const el = $(id);
+  if (!el) return;
+
+  el.className = "message error";
+
+  el.replaceChildren();
+
+  const heading = document.createElement("div");
+  heading.textContent = error.message || "Unknown error";
+
+  el.appendChild(heading);
+
+  if (error.detail) {
+    const details = document.createElement("pre");
+    details.className = "error-details";
+    details.textContent = error.detail;
+    el.appendChild(details);
+  }
+}
+
+// ====================================
 // API REQUEST
-// =====================================
+// ====================================
 
 async function request(path, options = {}) {
 
-  const response = await fetch(API + path, {
-    ...options,
-
-    credentials: "include",
-
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.headers || {})
-    }
-  });
-
-  let data = {};
+  let response;
 
   try {
+
+    response = await fetch(API + path, {
+      ...options,
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...(options.headers || {})
+      }
+    });
+
+  } catch (error) {
+
+    throw {
+      message: "Cannot connect to the Cloudflare Worker.",
+      detail: error.message
+    };
+
+  }
+
+  let data;
+
+  try {
+
     data = await response.json();
-  } catch {}
+
+  } catch {
+
+    throw {
+      message: "Worker returned an invalid response.",
+      detail: "HTTP status: " + response.status
+    };
+
+  }
 
   if (!response.ok) {
-    throw new Error(data.error || "Request failed.");
+
+    throw {
+      message: data.error || "Request failed.",
+      detail: data.detail || (
+        "HTTP " + response.status
+      )
+    };
+
   }
 
   return data;
 }
 
-// =====================================
+// ====================================
 // UTILITIES
-// =====================================
-
-function message(id, text, type = "success") {
-  const el = $(id);
-  if (!el) return;
-
-  el.className = "message " + type;
-  el.textContent = text;
-}
+// ====================================
 
 function escapeHTML(value) {
+
   return String(value ?? "").replace(/[&<>"']/g, c => ({
     "&":"&amp;",
     "<":"&lt;",
@@ -418,23 +456,35 @@ function escapeHTML(value) {
     '"':"&quot;",
     "'":"&#39;"
   }[c]));
+
 }
 
 function date(value) {
-  if (!value || Number(value) <= 0) return "Not active";
+
+  if (!value || Number(value) <= 0) {
+    return "Not active";
+  }
 
   return new Date(
     Number(value) * 1000
   ).toLocaleDateString();
+
 }
 
-function safeId(value) {
-  return encodeURIComponent(String(value));
+function message(id, text, type = "success") {
+
+  const el = $(id);
+
+  if (!el) return;
+
+  el.className = "message " + type;
+  el.textContent = text;
+
 }
 
-// =====================================
+// ====================================
 // LOGIN
-// =====================================
+// ====================================
 
 async function login(event) {
 
@@ -448,26 +498,28 @@ async function login(event) {
 
     const data = await request("/api/login", {
       method: "POST",
-
       body: JSON.stringify({
         email: $("email").value.trim(),
         password: $("password").value
       })
     });
 
-    $("adminEmail").textContent = data.admin.email;
+    $("adminEmail").textContent =
+      data.admin?.email || $("email").value;
 
     showApp();
 
   } catch (error) {
 
-    message("loginMessage", error.message, "error");
+    showError("loginMessage", error);
 
   } finally {
 
     $("loginButton").disabled = false;
     $("loginButton").textContent = "Login to Dashboard";
+
   }
+
 }
 
 function showApp() {
@@ -475,9 +527,10 @@ function showApp() {
   $("loginView").classList.add("hidden");
   $("app").classList.remove("hidden");
 
-  loadOverview().catch(e => {
-    alert("Dashboard: " + e.message);
+  loadOverview().catch(error => {
+    alert(error.message);
   });
+
 }
 
 async function checkSession() {
@@ -496,22 +549,26 @@ async function checkSession() {
     $("app").classList.add("hidden");
 
   }
+
 }
 
 async function logout() {
 
   try {
+
     await request("/api/logout", {
       method: "POST"
     });
+
   } catch {}
 
   location.reload();
+
 }
 
-// =====================================
-// DASHBOARD STATISTICS
-// =====================================
+// ====================================
+// DASHBOARD
+// ====================================
 
 async function loadOverview() {
 
@@ -528,20 +585,18 @@ async function loadOverview() {
   };
 
   $("stats").innerHTML = Object.entries(labels)
-    .map(([key, label]) => `
+    .map(([key,label]) => `
       <div class="card">
         <small>${label}</small>
-        <strong>
-          ${Number(data[key] || 0).toLocaleString()}
-        </strong>
+        <strong>${Number(data[key] || 0).toLocaleString()}</strong>
       </div>
-    `)
-    .join("");
+    `).join("");
+
 }
 
-// =====================================
-// STUDENT MANAGEMENT
-// =====================================
+// ====================================
+// STUDENTS
+// ====================================
 
 async function loadStudents() {
 
@@ -574,8 +629,8 @@ async function loadStudents() {
           <td>${date(s.premium_expires_at)}</td>
 
           <td>
-            <button
-              class="green"
+
+            <button class="green"
               data-premium="${escapeHTML(s.id)}"
               data-action="activate">
               Activate 30 days
@@ -587,12 +642,12 @@ async function loadStudents() {
               Extend 30 days
             </button>
 
-            <button
-              class="danger"
+            <button class="danger"
               data-premium="${escapeHTML(s.id)}"
               data-action="remove">
               Remove
             </button>
+
           </td>
 
         </tr>
@@ -600,6 +655,7 @@ async function loadStudents() {
 
     }).join("") ||
     `<tr><td colspan="5">No students found.</td></tr>`;
+
 }
 
 async function premiumAction(id, action) {
@@ -609,7 +665,7 @@ async function premiumAction(id, action) {
   }
 
   await request(
-    "/api/students/" + safeId(id) + "/premium",
+    "/api/students/" + encodeURIComponent(id) + "/premium",
     {
       method: "POST",
       body: JSON.stringify({
@@ -620,15 +676,16 @@ async function premiumAction(id, action) {
   );
 
   await loadStudents();
+
 }
 
-// =====================================
-// LOAD CONTENT DATA
-// =====================================
+// ====================================
+// CONTENT
+// ====================================
 
 async function loadContent() {
 
-  const [s, c, l] = await Promise.all([
+  const [s,c,l] = await Promise.all([
     request("/api/subjects"),
     request("/api/courses"),
     request("/api/lessons")
@@ -639,17 +696,12 @@ async function loadContent() {
   lessons = l.lessons || [];
 
   renderContent();
-}
 
-// =====================================
-// CONTENT RENDERING
-// =====================================
+}
 
 function renderContent() {
 
   const panel = $("contentPanel");
-
-  // MAIN SUBJECTS
 
   if (currentContent === "subjects") {
 
@@ -675,7 +727,6 @@ function renderContent() {
       <hr>
 
       ${subjects.map(s => `
-
         <div class="list-item">
 
           <strong>${escapeHTML(s.title)}</strong>
@@ -684,24 +735,12 @@ function renderContent() {
             ${escapeHTML(s.description || "")}
           </div>
 
-          <div class="row">
-
-            <button
-              class="secondary"
-              data-edit-subject="${s.id}">
-              Edit
-            </button>
-
-            <button
-              class="danger"
-              data-delete-subject="${s.id}">
-              Delete
-            </button>
-
-          </div>
+          <button class="danger"
+            data-delete-subject="${s.id}">
+            Delete
+          </button>
 
         </div>
-
       `).join("") || "No subjects created."}
 
     `;
@@ -712,23 +751,24 @@ function renderContent() {
 
       try {
 
-        const f = new FormData(e.target);
+        const data = Object.fromEntries(
+          new FormData(e.target)
+        );
 
         await request("/api/subjects", {
           method: "POST",
-          body: JSON.stringify(Object.fromEntries(f))
+          body: JSON.stringify(data)
         });
 
         await loadContent();
 
-      } catch (err) {
-        alert(err.message);
+      } catch (error) {
+        alert(error.message);
       }
 
     };
-  }
 
-  // SUB SUBJECTS
+  }
 
   if (currentContent === "courses") {
 
@@ -762,11 +802,9 @@ function renderContent() {
         <input name="sort_order" type="number" value="0">
 
         <label>
-          <input
+          <input type="checkbox"
             style="width:auto"
-            type="checkbox"
-            name="is_published"
-            value="1">
+            name="is_published">
           Published
         </label>
 
@@ -777,7 +815,6 @@ function renderContent() {
       <hr>
 
       ${courses.map(c => `
-
         <div class="list-item">
 
           <strong>${escapeHTML(c.title)}</strong>
@@ -786,14 +823,12 @@ function renderContent() {
             ${escapeHTML(c.subject_title || "")}
           </div>
 
-          <button
-            class="danger"
+          <button class="danger"
             data-delete-course="${c.id}">
             Delete
           </button>
 
         </div>
-
       `).join("") || "No sub-subjects created."}
 
     `;
@@ -816,14 +851,13 @@ function renderContent() {
 
         await loadContent();
 
-      } catch (err) {
-        alert(err.message);
+      } catch (error) {
+        alert(error.message);
       }
 
     };
-  }
 
-  // LESSONS
+  }
 
   if (currentContent === "lessons") {
 
@@ -854,12 +888,7 @@ function renderContent() {
         <textarea name="description"></textarea>
 
         <label>Lesson HTML content</label>
-
-        <textarea
-          class="editor"
-          name="content_html"
-          placeholder="Enter lesson HTML content">
-        </textarea>
+        <textarea class="editor" name="content_html"></textarea>
 
         <label>Video URL</label>
         <input name="video_url" type="url">
@@ -868,18 +897,15 @@ function renderContent() {
         <input name="sort_order" type="number" value="0">
 
         <label>Access type</label>
-
         <select name="access_type">
           <option value="premium">Premium</option>
           <option value="free">Free</option>
         </select>
 
         <label>
-          <input
+          <input type="checkbox"
             style="width:auto"
-            type="checkbox"
-            name="is_published"
-            value="1">
+            name="is_published">
           Published
         </label>
 
@@ -890,7 +916,6 @@ function renderContent() {
       <hr>
 
       ${lessons.map(l => `
-
         <div class="list-item">
 
           <strong>${escapeHTML(l.title)}</strong>
@@ -901,14 +926,12 @@ function renderContent() {
             · ${Number(l.is_published) ? "Published" : "Draft"}
           </div>
 
-          <button
-            class="danger"
+          <button class="danger"
             data-delete-lesson="${l.id}">
             Delete
           </button>
 
         </div>
-
       `).join("") || "No lessons created."}
 
     `;
@@ -931,17 +954,19 @@ function renderContent() {
 
         await loadContent();
 
-      } catch (err) {
-        alert(err.message);
+      } catch (error) {
+        alert(error.message);
       }
 
     };
+
   }
+
 }
 
-// =====================================
-// ADMIN ACTIVITY
-// =====================================
+// ====================================
+// ACTIVITY
+// ====================================
 
 async function loadActivity() {
 
@@ -966,11 +991,12 @@ async function loadActivity() {
       </div>
 
     `).join("") || "No activity recorded.";
+
 }
 
-// =====================================
-// ACADEMY SETTINGS
-// =====================================
+// ====================================
+// SETTINGS
+// ====================================
 
 async function loadSettings() {
 
@@ -987,16 +1013,15 @@ async function loadSettings() {
     const field =
       $("settingsForm").elements.namedItem(key);
 
-    if (field) {
-      field.value = values[key];
-    }
+    if (field) field.value = values[key];
 
   });
+
 }
 
-// =====================================
-// NAVIGATION AND ACTIONS
-// =====================================
+// ====================================
+// NAVIGATION
+// ====================================
 
 document.addEventListener("click", async e => {
 
@@ -1017,25 +1042,12 @@ document.addEventListener("click", async e => {
       $("page-" + nav.dataset.page)
         .classList.remove("hidden");
 
-      if (nav.dataset.page === "overview") {
-        await loadOverview();
-      }
+      if (nav.dataset.page === "overview") await loadOverview();
+      if (nav.dataset.page === "students") await loadStudents();
+      if (nav.dataset.page === "content") await loadContent();
+      if (nav.dataset.page === "activity") await loadActivity();
+      if (nav.dataset.page === "settings") await loadSettings();
 
-      if (nav.dataset.page === "students") {
-        await loadStudents();
-      }
-
-      if (nav.dataset.page === "content") {
-        await loadContent();
-      }
-
-      if (nav.dataset.page === "activity") {
-        await loadActivity();
-      }
-
-      if (nav.dataset.page === "settings") {
-        await loadSettings();
-      }
     }
 
     const tab = e.target.closest("[data-content]");
@@ -1050,6 +1062,7 @@ document.addEventListener("click", async e => {
       tab.classList.add("active");
 
       renderContent();
+
     }
 
     const premium = e.target.closest("[data-premium]");
@@ -1066,11 +1079,12 @@ document.addEventListener("click", async e => {
     if (delSubject && confirm("Delete this subject?")) {
 
       await request(
-        "/api/subjects/" + safeId(delSubject.dataset.deleteSubject),
+        "/api/subjects/" + delSubject.dataset.deleteSubject,
         {method:"DELETE"}
       );
 
       await loadContent();
+
     }
 
     const delCourse = e.target.closest("[data-delete-course]");
@@ -1078,11 +1092,12 @@ document.addEventListener("click", async e => {
     if (delCourse && confirm("Delete this sub-subject?")) {
 
       await request(
-        "/api/courses/" + safeId(delCourse.dataset.deleteCourse),
+        "/api/courses/" + delCourse.dataset.deleteCourse,
         {method:"DELETE"}
       );
 
       await loadContent();
+
     }
 
     const delLesson = e.target.closest("[data-delete-lesson]");
@@ -1090,36 +1105,42 @@ document.addEventListener("click", async e => {
     if (delLesson && confirm("Delete this lesson?")) {
 
       await request(
-        "/api/lessons/" + safeId(delLesson.dataset.deleteLesson),
+        "/api/lessons/" + delLesson.dataset.deleteLesson,
         {method:"DELETE"}
       );
 
       await loadContent();
+
     }
 
-  } catch (err) {
-    alert(err.message);
+  } catch (error) {
+
+    alert(
+      error.message +
+      (error.detail ? "\n\nDetails: " + error.detail : "")
+    );
+
   }
 
 });
 
-// =====================================
+// ====================================
 // FORM EVENTS
-// =====================================
+// ====================================
 
 $("loginForm").addEventListener("submit", login);
 
 $("logout").addEventListener("click", logout);
 
 $("searchStudents").addEventListener("click", () => {
-  loadStudents().catch(e => alert(e.message));
+  loadStudents().catch(error => alert(error.message));
 });
 
 $("studentSearch").addEventListener("keydown", e => {
 
   if (e.key === "Enter") {
     e.preventDefault();
-    loadStudents().catch(err => alert(err.message));
+    loadStudents().catch(error => alert(error.message));
   }
 
 });
@@ -1144,21 +1165,17 @@ $("settingsForm").addEventListener("submit", async e => {
       "Settings saved successfully."
     );
 
-  } catch (err) {
+  } catch (error) {
 
-    message(
-      "settingsMessage",
-      err.message,
-      "error"
-    );
+    showError("settingsMessage", error);
 
   }
 
 });
 
-// =====================================
-// START APPLICATION
-// =====================================
+// ====================================
+// INITIALIZE
+// ====================================
 
 checkSession();
 
