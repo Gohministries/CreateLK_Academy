@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -492,23 +493,47 @@ function escapeHTML(value) {
 }
 
 /*
-  LESSON HTML NORMALIZATION
+  LESSON HTML PREPARATION
 
-  Removes unwanted backslashes immediately before HTML tags.
+  Supports:
+  - Normal HTML
+  - Backslash-escaped HTML
+  - HTML entity-encoded HTML
+  - Markdown HTML code fences
 
-  Example:
-  \<div>       becomes <div>
-  \<h1>        becomes <h1>
-  \<p>         becomes <p>
-
-  This keeps the original HTML structure, inline styles,
+  Preserves the HTML structure, inline styles,
   text alignment, images, tables and formatting.
 */
 function normalizeLessonHTML(value) {
-  let html = String(value ?? "");
+  let html = String(value ?? "").trim();
 
-  // Remove unwanted backslashes before HTML opening or closing tags.
+  // Remove a possible UTF-8 BOM.
+  html = html.replace(/^\uFEFF/, "");
+
+  // Remove Markdown code fences surrounding the complete HTML.
+  html = html.replace(
+    /^```(?:html|htm)?\s*\r?\n([\s\S]*?)\r?\n```\s*$/i,
+    "$1"
+  );
+
+  // Remove unwanted backslashes immediately before HTML tags.
   html = html.replace(/\\(?=\s*<)/g, "");
+
+  // Check whether actual HTML tags are already present.
+  const containsHTML = /<\/?[a-z][\s\S]*?>/i.test(html);
+
+  // Decode HTML entities only when the content is encoded HTML.
+  if (!containsHTML && /&lt;|&#0*60;|&#x0*3c;/i.test(html)) {
+    const decoder = document.createElement("textarea");
+    decoder.innerHTML = html;
+
+    const decoded = decoder.value;
+
+    // Use decoded HTML only when it contains actual HTML tags.
+    if (/<\/?[a-z][\s\S]*?>/i.test(decoded)) {
+      html = decoded;
+    }
+  }
 
   return html;
 }
@@ -1376,13 +1401,20 @@ function renderLessonContent(resources) {
   const title = lesson.title || "Lesson";
 
   /*
-    IMPORTANT FIX:
-    Normalize the saved HTML before rendering it.
-    This removes unwanted backslashes before HTML tags.
+    FIXED LESSON HTML RENDERING
+
+    Handles:
+    - Normal HTML
+    - Backslash-escaped HTML
+    - Entity-encoded HTML
+    - Markdown HTML code fences
   */
-  const content = normalizeLessonHTML(
-    lesson.content_html || lesson.content || ""
-  );
+  const rawContent =
+    lesson.content_html ??
+    lesson.content ??
+    "";
+
+  const content = normalizeLessonHTML(rawContent);
 
   const video = lesson.video_url || "";
   const embed = safeVideoEmbed(video);
