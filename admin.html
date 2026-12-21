@@ -82,6 +82,23 @@ th{background:#f8fafc}
 .status.show{display:block}
 .status.error{background:#fee2e2;color:#991b1b}
 .status.success{background:#dcfce7;color:#166534}
+
+.lesson-save-area{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  margin:15px 0 20px;
+  padding:14px;
+  background:#f8fafc;
+  border:1px solid var(--line);
+  border-radius:9px;
+}
+.lesson-save-area button{
+  min-width:140px;
+}
+.lesson-save-area #lessonSave{
+  background:var(--green);
+}
 @media(max-width:760px){
 .layout{display:block}
 .sidebar{width:100%;display:flex;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px}
@@ -89,6 +106,7 @@ th{background:#f8fafc}
 .main{padding:15px}
 .form-grid{grid-template-columns:1fr}
 .form-grid .wide{grid-column:auto}
+.lesson-save-area button{flex:1}
 }
 </style>
 </head>
@@ -226,30 +244,50 @@ th{background:#f8fafc}
 <div id="tab-lessons" class="tab-content">
 <div class="panel">
 <h2 id="lessonFormHeading">Add Lesson</h2>
+
 <form id="lessonForm">
 <input type="hidden" id="lessonId">
+
 <label>Sub subject</label>
-<select id="lessonCourse" required><option value="">Select sub subject</option></select>
+<select id="lessonCourse" required>
+<option value="">Select sub subject</option>
+</select>
+
 <label>Lesson title</label>
 <input id="lessonTitle" required>
+
 <label>Description</label>
 <textarea id="lessonDescription" rows="2"></textarea>
+
 <label>Video URL</label>
 <input id="lessonVideo" type="url">
+
 <label>Access type</label>
-<select id="lessonAccess">
-<option value="premium">Premium</option>
+<select id="lessonAccess" required>
 <option value="free">Free</option>
+<option value="premium">Premium</option>
 </select>
+
 <label>Sort order</label>
 <input id="lessonSort" type="number" value="0">
-<label><input id="lessonPublished" type="checkbox" checked style="width:auto;margin-right:6px">Published</label>
+
+<label>
+<input id="lessonPublished" type="checkbox" checked style="width:auto;margin-right:6px">
+Published
+</label>
+
+<!-- SAVE BUTTON IS HERE -->
+<div class="lesson-save-area">
+<button type="submit" id="lessonSave">Add Lesson</button>
+<button type="button" class="secondary" onclick="resetLessonForm()">Cancel</button>
+</div>
 
 <div class="notice">
 Use HTML Source mode to preserve custom lesson designs, inline CSS and complete HTML layouts. Saved HTML is loaded directly into the source editor.
 </div>
 
 <label>Lesson content – HTML Editor</label>
+
 <div class="editor-wrap">
 <div class="editor-toolbar">
 <strong>Lesson Content Editor</strong>
@@ -258,17 +296,18 @@ Use HTML Source mode to preserve custom lesson designs, inline CSS and complete 
 <button type="button" class="small secondary" onclick="clearEditor()">Clear Content</button>
 </div>
 </div>
+
 <div id="editor"></div>
 <textarea id="htmlSource" class="hidden" spellcheck="false" placeholder="Write or paste your HTML code here..."></textarea>
 </div>
 
-<div class="actions" style="margin-top:15px">
-<button type="submit" id="lessonSave">Add Lesson</button>
-<button type="button" class="secondary" onclick="resetLessonForm()">Cancel</button>
-</div>
 </form>
 </div>
-<div class="panel"><h2>Lessons</h2><div id="lessonsList" class="list">Loading lessons...</div></div>
+
+<div class="panel">
+<h2>Lessons</h2>
+<div id="lessonsList" class="list">Loading lessons...</div>
+</div>
 </div>
 </section>
 
@@ -726,10 +765,6 @@ const quill = new Quill("#editor", {
   }
 });
 
-/*
-  Remove only unwanted backslashes directly before HTML tags.
-  Keep all other HTML and CSS unchanged.
-*/
 function normalizeLessonHTML(html) {
   return String(html ?? "").replace(/\\(?=<)/g, "");
 }
@@ -759,11 +794,6 @@ function getLessonHTML() {
   return quill.root.innerHTML;
 }
 
-/*
-  Important:
-  Load existing lesson content into HTML Source mode.
-  This prevents Quill from overwriting custom HTML designs.
-*/
 function setLessonHTML(html) {
   const savedHTML = normalizeLessonHTML(html);
 
@@ -790,12 +820,14 @@ async function loadLessons() {
 
   $("lessonsList").innerHTML = lessons.length ? lessons.map(lesson => {
     const course = courses.find(item => Number(item.id) === Number(lesson.course_id));
+    const access = String(lesson.access_type || "premium").toLowerCase();
+
     return `
       <div class="item-card">
         <div class="item-info">
           <strong>${escapeHTML(lesson.title)}</strong>
           <div class="muted">Sub subject: ${escapeHTML(course?.title || "Unknown")}</div>
-          <div class="muted">Access: ${escapeHTML(lesson.access_type || "premium")}</div>
+          <div class="muted">Access: ${escapeHTML(access.toUpperCase())}</div>
         </div>
         <div class="actions">
           <button class="small" onclick="editLesson(${Number(lesson.id)})">Edit</button>
@@ -810,17 +842,14 @@ function resetLessonForm() {
   $("lessonForm").reset();
   $("lessonId").value = "";
   $("lessonSort").value = "0";
-  $("lessonAccess").value = "premium";
+  $("lessonAccess").value = "free";
   $("lessonPublished").checked = true;
   $("lessonFormHeading").textContent = "Add Lesson";
   $("lessonSave").textContent = "Add Lesson";
+  $("lessonSave").disabled = false;
   setLessonHTML("");
 }
 
-/*
-  Fetch the complete lesson detail instead of relying on the
-  lessons list, which may not contain content_html.
-*/
 async function editLesson(id) {
   try {
     $("lessonFormHeading").textContent = "Loading Lesson...";
@@ -838,7 +867,10 @@ async function editLesson(id) {
     $("lessonTitle").value = lesson.title || "";
     $("lessonDescription").value = lesson.description || "";
     $("lessonVideo").value = lesson.video_url || "";
-    $("lessonAccess").value = lesson.access_type || "premium";
+
+    const access = String(lesson.access_type || "premium").toLowerCase();
+    $("lessonAccess").value = access === "free" ? "free" : "premium";
+
     $("lessonSort").value = lesson.sort_order ?? 0;
     $("lessonPublished").checked = Number(lesson.is_published ?? 0) === 1;
 
@@ -871,6 +903,16 @@ $("lessonForm").addEventListener("submit", async event => {
     sort_order:Number($("lessonSort").value || 0),
     is_published:$("lessonPublished").checked ? 1 : 0
   };
+
+  if (!data.course_id || !data.title) {
+    showMessage("Please select a sub subject and enter the lesson title.", "error");
+    return;
+  }
+
+  if (!["free","premium"].includes(data.access_type)) {
+    showMessage("Please select Free or Premium access.", "error");
+    return;
+  }
 
   try {
     $("lessonSave").disabled = true;
