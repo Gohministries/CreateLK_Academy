@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -122,7 +121,7 @@ section{padding:55px 0}
 .feature-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-width:580px;margin:25px auto}
 .feature-grid span{padding:12px;border:1px solid #ffffff20;border-radius:9px;background:#ffffff0c;color:#ffe5a7;font-size:13px}
 
-/* FIXED LESSON LAYOUT */
+/* LESSON LAYOUT */
 .lesson-layout{
   display:grid;
   grid-template-columns:minmax(0,1fr);
@@ -134,11 +133,19 @@ section{padding:55px 0}
 .lesson-layout.has-resources{
   grid-template-columns:minmax(0,1fr) 280px;
 }
-.lesson-content{background:white;border:1px solid var(--border);border-radius:15px;padding:25px;min-width:0;overflow-wrap:anywhere;width:100%}
+.lesson-content{
+  background:white;
+  border:1px solid var(--border);
+  border-radius:15px;
+  padding:25px;
+  min-width:0;
+  overflow-wrap:anywhere;
+  width:100%;
+}
 .lesson-content img,.lesson-content video,.lesson-content iframe{max-width:100%;border-radius:10px}
 .lesson-content iframe{width:100%;min-height:320px}
 
-/* LESSON CONTENT - PRESERVE ADMIN EDITOR ALIGNMENT */
+/* LESSON CONTENT ALIGNMENT */
 .lesson-html-content{
   display:block;
   width:100%;
@@ -148,37 +155,28 @@ section{padding:55px 0}
   color:var(--text);
   text-align:left;
 }
-
-/* Preserve the alignment set on individual Admin editor elements */
 .lesson-html-content *{
   max-width:100%;
   box-sizing:border-box;
 }
-
-/* Center alignment */
 .lesson-html-content [style*="text-align:center"],
 .lesson-html-content [style*="text-align: center"],
 .lesson-html-content [align="center"],
 .lesson-html-content .text-center{
   text-align:center!important;
 }
-
-/* Right alignment */
 .lesson-html-content [style*="text-align:right"],
 .lesson-html-content [style*="text-align: right"],
 .lesson-html-content [align="right"],
 .lesson-html-content .text-right{
   text-align:right!important;
 }
-
-/* Left alignment */
 .lesson-html-content [style*="text-align:left"],
 .lesson-html-content [style*="text-align: left"],
 .lesson-html-content [align="left"],
 .lesson-html-content .text-left{
   text-align:left!important;
 }
-
 .lesson-html-content h1,
 .lesson-html-content h2,
 .lesson-html-content h3,
@@ -189,7 +187,6 @@ section{padding:55px 0}
   line-height:1.4;
   margin:20px 0 10px;
 }
-
 .lesson-html-content p{margin:12px 0}
 .lesson-html-content img{max-width:100%;height:auto;border-radius:10px}
 .lesson-html-content video,.lesson-html-content iframe{max-width:100%;width:100%;border-radius:10px}
@@ -494,6 +491,28 @@ function escapeHTML(value) {
   })[c]);
 }
 
+/*
+  LESSON HTML NORMALIZATION
+
+  Removes unwanted backslashes immediately before HTML tags.
+
+  Example:
+  \<div>       becomes <div>
+  \<h1>        becomes <h1>
+  \<p>         becomes <p>
+
+  This keeps the original HTML structure, inline styles,
+  text alignment, images, tables and formatting.
+*/
+function normalizeLessonHTML(value) {
+  let html = String(value ?? "");
+
+  // Remove unwanted backslashes before HTML opening or closing tags.
+  html = html.replace(/\\(?=\s*<)/g, "");
+
+  return html;
+}
+
 function firstArray(data, ...keys) {
   for (const key of keys) {
     if (Array.isArray(data?.[key])) return data[key];
@@ -529,11 +548,13 @@ async function apiRequest(path, options = {}) {
   const token = getToken();
 
   if (token) headers.Authorization = "Bearer " + token;
+
   if (options.body && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
   }
 
   let response;
+
   try {
     response = await fetch(API_BASE + path, { ...options, headers });
   } catch {
@@ -555,6 +576,7 @@ async function apiRequest(path, options = {}) {
       currentUser = null;
       updateAccountUI();
     }
+
     throw new Error(data.error || data.message || `API request failed (${response.status}) at ${path}`);
   }
 
@@ -564,6 +586,7 @@ async function apiRequest(path, options = {}) {
 /* MEMBERSHIP */
 function isPremium() {
   if (!currentUser) return false;
+
   const expiry = currentUser.premium_expires_at;
   if (!expiry) return false;
 
@@ -572,6 +595,7 @@ function isPremium() {
     : new Date(expiry).getTime();
 
   if (timestamp > 0 && timestamp < 100000000000) timestamp *= 1000;
+
   return Number.isFinite(timestamp) && timestamp > Date.now();
 }
 
@@ -580,8 +604,10 @@ function updateAccountUI() {
   const premium = loggedIn && isPremium();
 
   document.body.classList.toggle("guest-mode", !loggedIn);
+
   $("membershipStatus").textContent = !loggedIn ? "Guest" : premium ? "Premium" : "Free";
   $("membershipStatus").classList.toggle("premium", premium);
+
   $("signInButton").classList.toggle("hidden", loggedIn);
   $("signOutButton").classList.toggle("hidden", !loggedIn);
 }
@@ -590,9 +616,13 @@ async function refreshUser() {
   const data = await apiRequest("/api/me");
   const user = data.user || data.data?.user;
 
-  if (!user || !user.id) throw new Error("Your account could not be verified by the server.");
+  if (!user || !user.id) {
+    throw new Error("Your account could not be verified by the server.");
+  }
+
   currentUser = user;
   updateAccountUI();
+
   return user;
 }
 
@@ -608,9 +638,11 @@ function closeLogin() {
 
 function googleLogin() {
   const button = $("googleButton");
+
   button.disabled = true;
   button.textContent = "Connecting to Google...";
   $("loginMessage").textContent = "Please wait...";
+
   window.location.href = API_BASE + "/auth/google";
 }
 
@@ -621,6 +653,7 @@ async function restoreSession() {
 
   if (oauthCode) {
     history.replaceState({}, document.title, location.pathname);
+
     $("loginModal").classList.add("show");
     $("loginMessage").textContent = "Completing sign-in...";
 
@@ -633,8 +666,12 @@ async function restoreSession() {
 
       const text = await response.text();
       let data = {};
-      try { data = text ? JSON.parse(text) : {}; }
-      catch { throw new Error("Invalid response from Google sign-in service."); }
+
+      try {
+        data = text ? JSON.parse(text) : {};
+      } catch {
+        throw new Error("Invalid response from Google sign-in service.");
+      }
 
       if (!response.ok || !data.success || !data.token) {
         throw new Error(data.error || data.message || "Google sign-in failed.");
@@ -642,18 +679,23 @@ async function restoreSession() {
 
       saveToken(data.token);
       await refreshUser();
+
       closeLogin();
       showToast("Welcome to CreateLK Academy!");
+
       await loadSubjects();
+
       return;
 
     } catch (error) {
       clearToken();
       currentUser = null;
       updateAccountUI();
+
       $("loginMessage").textContent = error.message;
       $("googleButton").disabled = false;
       $("googleButton").textContent = "Continue with Google";
+
       return;
     }
   }
@@ -667,6 +709,7 @@ async function restoreSession() {
   try {
     await refreshUser();
     await loadSubjects();
+
   } catch (error) {
     clearToken();
     currentUser = null;
@@ -678,10 +721,12 @@ async function restoreSession() {
 /* SIGN OUT */
 function signOut() {
   clearToken();
+
   currentUser = null;
   subjects = [];
   courses = [];
   lessons = [];
+
   activeSubjectId = null;
   activeCourseId = null;
   selectedLessonId = null;
@@ -696,21 +741,26 @@ function signOut() {
 
   $("learningGrid").innerHTML = '<div class="empty">Sign in to explore subjects.</div>';
   $("hubBreadcrumb").innerHTML = "";
+
   $("subjectCount").textContent = "—";
   $("courseCount").textContent = "—";
   $("subjectResultCount").textContent = "Sign in to view subjects.";
+
   $("subjectSearch").value = "";
   $("subjectSelect").innerHTML = '<option value="">Sign in to view subjects</option>';
 
   resetCourseDropdown();
   resetLessonDropdown();
+
   updateStartLessonButton();
+
   closeMenu();
   closeLogin();
   closeLesson();
   closePayment();
 
   window.scrollTo({ top: 0, behavior: "smooth" });
+
   showToast("You have signed out.");
 }
 
@@ -733,41 +783,63 @@ function goToLearning() {
     openLogin();
     return;
   }
+
   closeMenu();
+
   $("learning").scrollIntoView({ behavior: "smooth" });
 }
 
 /* DROPDOWNS */
 function setDropdownOptions(select, placeholder, items, labelFunction) {
   select.innerHTML = "";
+
   const first = document.createElement("option");
   first.value = "";
   first.textContent = placeholder;
+
   select.appendChild(first);
 
   items.forEach((item, index) => {
     const option = document.createElement("option");
+
     option.value = String(item.id);
     option.textContent = labelFunction(item, index);
+
     select.appendChild(option);
   });
 }
 
 function resetCourseDropdown() {
-  setDropdownOptions($("courseSelect"), "Select a subject first", [], item => item.title || "Course");
+  setDropdownOptions(
+    $("courseSelect"),
+    "Select a subject first",
+    [],
+    item => item.title || "Course"
+  );
+
   $("courseSelect").disabled = true;
 }
 
 function resetLessonDropdown() {
-  setDropdownOptions($("lessonSelect"), "Select a course first", [], item => item.title || "Lesson");
+  setDropdownOptions(
+    $("lessonSelect"),
+    "Select a course first",
+    [],
+    item => item.title || "Lesson"
+  );
+
   $("lessonSelect").disabled = true;
   selectedLessonId = null;
+
   updateStartLessonButton();
 }
 
 function updateStartLessonButton() {
   $("startLessonButton").disabled = !selectedLessonId;
-  $("startLessonButton").textContent = selectedLessonId ? "▶ Start Lesson" : "▶ Select a Lesson First";
+
+  $("startLessonButton").textContent = selectedLessonId
+    ? "▶ Start Lesson"
+    : "▶ Select a Lesson First";
 }
 
 function updateSelectorHelp(message) {
@@ -783,9 +855,13 @@ async function loadSubjects() {
 
   try {
     const data = await apiRequest("/api/subjects");
+
     subjects = firstArray(data, "subjects", "categories", "items");
+
     $("subjectCount").textContent = subjects.length;
+
     renderSubjects();
+
   } catch (error) {
     $("learningGrid").innerHTML = `
       <div class="empty">
@@ -793,6 +869,7 @@ async function loadSubjects() {
         <br><br>
         <button class="btn btn-blue" onclick="loadSubjects()">Try again</button>
       </div>`;
+
     $("subjectResultCount").textContent = "Unable to load subjects.";
   }
 }
@@ -805,6 +882,7 @@ function renderSubjectDropdown() {
   const filtered = subjects.filter(subject => {
     const title = String(subject.title || subject.name || "").toLowerCase();
     const description = String(subject.description || "").toLowerCase();
+
     return !search || title.includes(search) || description.includes(search);
   });
 
@@ -848,6 +926,7 @@ function clearSubjectFilters() {
   activeSubjectId = null;
   activeCourseId = null;
   selectedLessonId = null;
+
   courses = [];
   lessons = [];
 
@@ -860,12 +939,17 @@ function clearSubjectFilters() {
   $("subjectTools").classList.remove("hidden");
   $("subjectResultInfo").classList.remove("hidden");
   $("hubBreadcrumb").innerHTML = "";
+
   $("courseCount").textContent = "—";
 
-  updateSelectorHelp("Choose a subject to see its available courses. Then select a course to see its lessons.");
+  updateSelectorHelp(
+    "Choose a subject to see its available courses. Then select a course to see its lessons."
+  );
+
   renderSubjectDropdown();
 
   $("subjectResultCount").textContent = `${subjects.length} available subjects`;
+
   $("learningGrid").innerHTML = `
     <div class="empty">
       <div style="font-size:30px;margin-bottom:8px">📚</div>
@@ -885,34 +969,48 @@ function selectSubject(subjectId) {
 }
 
 async function loadCoursesForSubject(subjectId) {
-  const subject = subjects.find(item => Number(item.id) === Number(subjectId));
+  const subject = subjects.find(
+    item => Number(item.id) === Number(subjectId)
+  );
+
   if (!subject) return;
 
   activeSubjectId = Number(subjectId);
   activeCourseId = null;
   selectedLessonId = null;
+
   courses = [];
   lessons = [];
 
   const version = ++coursesRequestVersion;
+
   lessonsRequestVersion++;
 
   resetCourseDropdown();
   resetLessonDropdown();
 
   $("subjectSelect").value = String(subjectId);
+
   $("subjectResultInfo").classList.add("hidden");
+
   $("learningGrid").innerHTML = '<div class="empty">Loading available courses...</div>';
-  $("hubBreadcrumb").innerHTML = `<strong>${escapeHTML(subject.title || subject.name || "Subject")}</strong>`;
+
+  $("hubBreadcrumb").innerHTML = `
+    <strong>${escapeHTML(subject.title || subject.name || "Subject")}</strong>`;
 
   updateSelectorHelp("Loading courses for your selected subject...");
+
   $("learning").scrollIntoView({ behavior: "smooth" });
 
   try {
-    const data = await apiRequest("/api/courses?category_id=" + encodeURIComponent(subjectId));
+    const data = await apiRequest(
+      "/api/courses?category_id=" + encodeURIComponent(subjectId)
+    );
+
     if (version !== coursesRequestVersion) return;
 
     courses = firstArray(data, "courses", "items");
+
     setDropdownOptions(
       $("courseSelect"),
       courses.length ? "Choose a course..." : "No courses available",
@@ -921,22 +1019,33 @@ async function loadCoursesForSubject(subjectId) {
     );
 
     $("courseSelect").disabled = !courses.length;
+
     $("courseCount").textContent = courses.length;
 
     if (!courses.length) {
       $("learningGrid").innerHTML = '<div class="empty">No published courses are available in this subject yet.</div>';
+
       updateSelectorHelp("No courses are currently available for this subject.");
+
       return;
     }
 
-    updateSelectorHelp("Subject selected. Choose a course to load its available lessons.");
+    updateSelectorHelp(
+      "Subject selected. Choose a course to load its available lessons."
+    );
+
     renderCourses();
 
   } catch (error) {
     if (version !== coursesRequestVersion) return;
+
     $("learningGrid").innerHTML = `
-      <div class="empty">${escapeHTML(error.message)}
-      <br><br><button class="btn btn-blue" onclick="selectSubject(${Number(subjectId)})">Try again</button></div>`;
+      <div class="empty">
+        ${escapeHTML(error.message)}
+        <br><br>
+        <button class="btn btn-blue" onclick="selectSubject(${Number(subjectId)})">Try again</button>
+      </div>`;
+
     updateSelectorHelp("Unable to load courses. Please try again.");
   }
 }
@@ -955,16 +1064,24 @@ function renderCourses() {
   $("learningGrid").innerHTML = courses.map(course => {
     const id = Number(course.id);
     const image = course.thumbnail_url || course.image_url || "";
-    const locked = course.access_type === "premium" && !isPremium();
+
+    const locked =
+      course.access_type === "premium" && !isPremium();
 
     return `
       <article class="item-card">
         ${image
           ? `<img src="${escapeHTML(image)}" alt="" style="width:100%;height:145px;object-fit:cover;border-radius:10px">`
           : '<div class="item-icon">🎓</div>'}
+
         <h3>${escapeHTML(course.title || "Course")}</h3>
+
         <p>${escapeHTML(course.description || "Explore this course.")}</p>
-        ${course.access_type ? `<span class="tag ${course.access_type === "free" ? "free" : "premium"}">${escapeHTML(course.access_type)}</span>` : ""}
+
+        ${course.access_type
+          ? `<span class="tag ${course.access_type === "free" ? "free" : "premium"}">${escapeHTML(course.access_type)}</span>`
+          : ""}
+
         <button class="btn ${locked ? "btn-gold" : "btn-blue"}" onclick="selectCourse(${id})">
           ${locked ? "Unlock Premium" : "View Lessons"}
         </button>
@@ -973,7 +1090,10 @@ function renderCourses() {
 }
 
 async function selectCourse(courseId) {
-  const course = courses.find(item => Number(item.id) === Number(courseId));
+  const course = courses.find(
+    item => Number(item.id) === Number(courseId)
+  );
+
   if (!course) return;
 
   if (course.access_type === "premium" && !isPremium()) {
@@ -986,21 +1106,28 @@ async function selectCourse(courseId) {
   lessons = [];
 
   const version = ++lessonsRequestVersion;
+
   resetLessonDropdown();
 
   $("courseSelect").value = String(courseId);
+
   $("hubBreadcrumb").innerHTML = `
     <button class="btn btn-light" onclick="renderSubjects()">← Subjects</button>
     <strong>${escapeHTML(course.title || course.name || "Course")}</strong>`;
 
   $("learningGrid").innerHTML = '<div class="empty">Loading available lessons...</div>';
+
   updateSelectorHelp("Loading lessons for your selected course...");
 
   try {
-    const data = await apiRequest("/api/lessons?course_id=" + encodeURIComponent(courseId));
+    const data = await apiRequest(
+      "/api/lessons?course_id=" + encodeURIComponent(courseId)
+    );
+
     if (version !== lessonsRequestVersion) return;
 
     lessons = firstArray(data, "lessons", "items");
+
     setDropdownOptions(
       $("lessonSelect"),
       lessons.length ? "Choose a lesson..." : "No lessons available",
@@ -1012,18 +1139,28 @@ async function selectCourse(courseId) {
 
     if (!lessons.length) {
       $("learningGrid").innerHTML = '<div class="empty">No published lessons are available in this course yet.</div>';
+
       updateSelectorHelp("No lessons are currently available for this course.");
+
       return;
     }
 
-    updateSelectorHelp("Course selected. Choose a lesson from the dropdown, then press Start Lesson.");
+    updateSelectorHelp(
+      "Course selected. Choose a lesson from the dropdown, then press Start Lesson."
+    );
+
     renderLessons();
 
   } catch (error) {
     if (version !== lessonsRequestVersion) return;
+
     $("learningGrid").innerHTML = `
-      <div class="empty">${escapeHTML(error.message)}
-      <br><br><button class="btn btn-blue" onclick="selectCourse(${Number(courseId)})">Try again</button></div>`;
+      <div class="empty">
+        ${escapeHTML(error.message)}
+        <br><br>
+        <button class="btn btn-blue" onclick="selectCourse(${Number(courseId)})">Try again</button>
+      </div>`;
+
     updateSelectorHelp("Unable to load lessons. Please try again.");
   }
 }
@@ -1041,16 +1178,22 @@ function renderLessons() {
 
   $("learningGrid").innerHTML = lessons.map((lesson, index) => {
     const id = Number(lesson.id);
-    const locked = lesson.access_type === "premium" && !isPremium();
+
+    const locked =
+      lesson.access_type === "premium" && !isPremium();
 
     return `
       <article class="item-card">
         <div class="item-icon">▶</div>
+
         <h3>${escapeHTML(lesson.title || `Lesson ${index + 1}`)}</h3>
+
         <p>${escapeHTML(lesson.description || "Study this lesson and complete its activities.")}</p>
+
         <span class="tag ${locked ? "premium" : lesson.access_type === "free" ? "free" : ""}">
           ${locked ? "Premium" : lesson.access_type === "free" ? "Free lesson" : "Lesson"}
         </span>
+
         <button class="btn ${locked ? "btn-gold" : "btn-blue"}" onclick="chooseLesson(${id})">
           ${locked ? "Unlock Premium" : "Select Lesson"}
         </button>
@@ -1060,7 +1203,9 @@ function renderLessons() {
 
 function handleLessonSelection() {
   const value = $("lessonSelect").value;
+
   selectedLessonId = value ? Number(value) : null;
+
   updateStartLessonButton();
 
   if (!selectedLessonId) {
@@ -1068,19 +1213,32 @@ function handleLessonSelection() {
     return;
   }
 
-  const lesson = lessons.find(item => Number(item.id) === selectedLessonId);
+  const lesson = lessons.find(
+    item => Number(item.id) === selectedLessonId
+  );
+
   if (lesson) {
-    updateSelectorHelp(`Selected: ${lesson.title || lesson.name || "Lesson"}. Press Start Lesson when you are ready.`);
+    updateSelectorHelp(
+      `Selected: ${lesson.title || lesson.name || "Lesson"}. Press Start Lesson when you are ready.`
+    );
   }
 }
 
 function chooseLesson(lessonId) {
-  const lesson = lessons.find(item => Number(item.id) === Number(lessonId));
+  const lesson = lessons.find(
+    item => Number(item.id) === Number(lessonId)
+  );
+
   if (!lesson) return;
 
   $("lessonSelect").value = String(lessonId);
+
   handleLessonSelection();
-  $("subjectTools").scrollIntoView({ behavior: "smooth", block: "center" });
+
+  $("subjectTools").scrollIntoView({
+    behavior: "smooth",
+    block: "center"
+  });
 }
 
 function startSelectedLesson() {
@@ -1089,7 +1247,10 @@ function startSelectedLesson() {
     return;
   }
 
-  const lesson = lessons.find(item => Number(item.id) === Number(selectedLessonId));
+  const lesson = lessons.find(
+    item => Number(item.id) === Number(selectedLessonId)
+  );
+
   if (!lesson) {
     showToast("The selected lesson is unavailable. Please select again.");
     return;
@@ -1105,70 +1266,124 @@ function startSelectedLesson() {
 
 /* LESSON VIEWER */
 async function openLesson(lessonId) {
-  const knownLesson = lessons.find(item => Number(item.id) === Number(lessonId));
+  const knownLesson = lessons.find(
+    item => Number(item.id) === Number(lessonId)
+  );
+
   if (knownLesson?.access_type === "premium" && !isPremium()) {
     openPayment();
     return;
   }
 
   const version = ++lessonRequestVersion;
+
   $("lessonModal").classList.add("show");
   $("lessonViewer").innerHTML = "<p>Loading lesson...</p>";
 
   try {
-    const data = await apiRequest("/api/lessons/" + encodeURIComponent(lessonId));
+    const data = await apiRequest(
+      "/api/lessons/" + encodeURIComponent(lessonId)
+    );
+
     if (version !== lessonRequestVersion) return;
 
     currentLesson = data.lesson || data.data?.lesson || data;
+
     if (currentLesson.access_type === "premium" && !isPremium()) {
       closeLesson();
       openPayment();
       return;
     }
 
-    lessonQuestions = firstArray(data, "questions", "quiz_questions");
+    lessonQuestions = firstArray(
+      data,
+      "questions",
+      "quiz_questions"
+    );
+
     if (!lessonQuestions.length) {
-      lessonQuestions = firstArray(currentLesson, "questions", "quiz_questions");
+      lessonQuestions = firstArray(
+        currentLesson,
+        "questions",
+        "quiz_questions"
+      );
     }
 
-    const resources = firstArray(data, "resources", "lesson_resources");
+    const resources = firstArray(
+      data,
+      "resources",
+      "lesson_resources"
+    );
+
     lessonQuestionIndex = 0;
     lessonQuestionAnswered = false;
+
     renderLessonContent(resources);
 
   } catch (error) {
     if (version !== lessonRequestVersion) return;
-    $("lessonViewer").innerHTML = `<div class="notice">${escapeHTML(error.message)}</div>`;
+
+    $("lessonViewer").innerHTML = `
+      <div class="notice">${escapeHTML(error.message)}</div>`;
   }
 }
 
 function safeVideoEmbed(url) {
   if (!url) return "";
+
   try {
     const parsed = new URL(url);
+
     if (parsed.protocol !== "https:") return "";
 
-    if (parsed.hostname === "www.youtube.com" || parsed.hostname === "youtube.com") {
+    if (
+      parsed.hostname === "www.youtube.com" ||
+      parsed.hostname === "youtube.com"
+    ) {
       const id = parsed.searchParams.get("v");
-      if (id) return "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(id);
+
+      if (id) {
+        return "https://www.youtube-nocookie.com/embed/" +
+          encodeURIComponent(id);
+      }
     }
 
     if (parsed.hostname === "youtu.be") {
-      return "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(parsed.pathname.slice(1));
+      const id = parsed.pathname.slice(1);
+
+      if (id) {
+        return "https://www.youtube-nocookie.com/embed/" +
+          encodeURIComponent(id);
+      }
     }
 
-    if (parsed.hostname === "www.youtube-nocookie.com" || parsed.hostname === "youtube-nocookie.com") {
+    if (
+      parsed.hostname === "www.youtube-nocookie.com" ||
+      parsed.hostname === "youtube-nocookie.com"
+    ) {
       return parsed.href;
     }
+
   } catch {}
+
   return "";
 }
 
 /* LESSON CONTENT */
 function renderLessonContent(resources) {
   const lesson = currentLesson || {};
+
   const title = lesson.title || "Lesson";
-  const content = lesson.content_html || lesson.content || "";
+
+  /*
+    IMPORTANT FIX:
+    Normalize the saved HTML before rendering it.
+    This removes unwanted backslashes before HTML tags.
+  */
+  const content = normalizeLessonHTML(
+    lesson.content_html || lesson.content || ""
+  );
+
   const video = lesson.video_url || "";
   const embed = safeVideoEmbed(video);
 
@@ -1183,26 +1398,38 @@ function renderLessonContent(resources) {
         allowfullscreen
         referrerpolicy="strict-origin-when-cross-origin">
       </iframe>`;
+
   } else if (video) {
     try {
       const url = new URL(video);
+
       if (url.protocol === "https:") {
         videoHTML = `
           <video controls playsinline preload="metadata" style="width:100%">
             <source src="${escapeHTML(url.href)}">
           </video>`;
       }
+
     } catch {}
   }
 
   /* Find image resources */
   const imageResources = resources.filter(resource => {
     const resourceURL = resource.resource_url || "";
+
     if (!resourceURL) return false;
 
-    const type = String(resource.resource_type || resource.type || "").toLowerCase();
-    const isImageType = type.includes("image") || type.includes("photo") || type.includes("picture");
-    const isImageURL = /\.(jpg|jpeg|png|gif|webp|avif|svg)(?:[?#].*)?$/i.test(resourceURL);
+    const type = String(
+      resource.resource_type || resource.type || ""
+    ).toLowerCase();
+
+    const isImageType =
+      type.includes("image") ||
+      type.includes("photo") ||
+      type.includes("picture");
+
+    const isImageURL =
+      /\.(jpg|jpeg|png|gif|webp|avif|svg)(?:[?#].*)?$/i.test(resourceURL);
 
     return isImageType || isImageURL;
   });
@@ -1214,7 +1441,11 @@ function renderLessonContent(resources) {
 
         try {
           const parsed = new URL(resource.resource_url);
-          if (parsed.protocol === "https:") url = parsed.href;
+
+          if (parsed.protocol === "https:") {
+            url = parsed.href;
+          }
+
         } catch {}
 
         if (!url) return "";
@@ -1227,13 +1458,18 @@ function renderLessonContent(resources) {
               loading="lazy"
               decoding="async"
               draggable="false">
-            ${resource.title ? `<p>${escapeHTML(resource.title)}</p>` : ""}
+
+            ${resource.title
+              ? `<p>${escapeHTML(resource.title)}</p>`
+              : ""}
           </div>`;
       }).join("")
     : "";
 
   $("lessonViewer").innerHTML = `
-    <h2 style="text-align:left">${escapeHTML(title)}</h2>
+    <h2 style="text-align:left">
+      ${escapeHTML(title)}
+    </h2>
 
     ${lesson.description ? `
       <p style="text-align:left;color:var(--muted)">
@@ -1241,11 +1477,15 @@ function renderLessonContent(resources) {
       </p>
     ` : ""}
 
-    ${videoHTML ? `<div style="margin:18px 0">${videoHTML}</div>` : ""}
+    ${videoHTML
+      ? `<div style="margin:18px 0">${videoHTML}</div>`
+      : ""}
 
     <div class="lesson-layout ${resourcesHTML ? "has-resources" : ""}">
+
       <article class="lesson-content">
         <h3>Lesson Content</h3>
+
         <div class="lesson-html-content">
           ${content}
         </div>
@@ -1257,6 +1497,7 @@ function renderLessonContent(resources) {
           ${resourcesHTML}
         </aside>
       ` : ""}
+
     </div>
 
     <div id="lessonQuizArea" style="text-align:left;margin-top:25px"></div>
@@ -1280,24 +1521,42 @@ function renderLessonQuiz() {
 function showLessonQuestion() {
   const area = $("lessonQuizArea");
   const question = lessonQuestions[lessonQuestionIndex];
+
   if (!question) return;
 
   lessonQuestionAnswered = false;
+
   const total = lessonQuestions.length;
 
   area.innerHTML = `
     <h3>Lesson Quiz</h3>
-    <p style="color:var(--muted);font-size:12px">Question ${lessonQuestionIndex + 1} of ${total}</p>
+
+    <p style="color:var(--muted);font-size:12px">
+      Question ${lessonQuestionIndex + 1} of ${total}
+    </p>
+
     <strong>${escapeHTML(question.question)}</strong>
+
     <div id="lessonQuizOptions">
       ${["A","B","C","D"].map(letter => `
-        <button class="question-option" data-choice="${letter}" onclick="answerLessonQuiz('${letter}')">
-          <strong>${letter}.</strong> ${escapeHTML(question["option_" + letter.toLowerCase()] || "")}
-        </button>`).join("")}
+        <button
+          class="question-option"
+          data-choice="${letter}"
+          onclick="answerLessonQuiz('${letter}')">
+
+          <strong>${letter}.</strong>
+          ${escapeHTML(question["option_" + letter.toLowerCase()] || "")}
+
+        </button>
+      `).join("")}
     </div>
+
     <div id="lessonQuizFeedback"></div>
+
     <button class="btn btn-blue" id="lessonQuizNext" disabled>
-      ${lessonQuestionIndex === total - 1 ? "Finish Quiz" : "Next Question"}
+      ${lessonQuestionIndex === total - 1
+        ? "Finish Quiz"
+        : "Next Question"}
     </button>`;
 
   $("lessonQuizNext").onclick = nextLessonQuiz;
@@ -1307,40 +1566,78 @@ async function answerLessonQuiz(choice) {
   if (lessonQuestionAnswered) return;
 
   const question = lessonQuestions[lessonQuestionIndex];
-  const buttons = document.querySelectorAll("#lessonQuizOptions button");
-  buttons.forEach(button => button.disabled = true);
+
+  const buttons = document.querySelectorAll(
+    "#lessonQuizOptions button"
+  );
+
+  buttons.forEach(button => {
+    button.disabled = true;
+  });
 
   try {
-    const result = await apiRequest("/api/lesson-quiz-answers", {
-      method: "POST",
-      body: JSON.stringify({
-        question_id: Number(question.id),
-        selected_option: choice
-      })
-    });
+    const result = await apiRequest(
+      "/api/lesson-quiz-answers",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          question_id: Number(question.id),
+          selected_option: choice
+        })
+      }
+    );
 
     lessonQuestionAnswered = true;
 
-    const correct = String(result.correct_option || "").toUpperCase();
-    const isCorrect = result.correct === true ||
+    const correct = String(
+      result.correct_option || ""
+    ).toUpperCase();
+
+    const isCorrect =
+      result.correct === true ||
       (result.correct === undefined && correct === choice);
 
     buttons.forEach(button => {
-      if (button.dataset.choice === correct) button.classList.add("correct");
-      if (button.dataset.choice === choice && !isCorrect) button.classList.add("incorrect");
+      if (button.dataset.choice === correct) {
+        button.classList.add("correct");
+      }
+
+      if (
+        button.dataset.choice === choice &&
+        !isCorrect
+      ) {
+        button.classList.add("incorrect");
+      }
     });
 
     $("lessonQuizFeedback").innerHTML = `
       <div class="feedback ${isCorrect ? "success" : "error"}">
-        <strong>${isCorrect ? "Correct answer!" : "Not quite. Keep learning!"}</strong>
-        <p>Correct answer: ${escapeHTML(correct || "See explanation")}</p>
-        <p>${escapeHTML(result.explanation || question.explanation || "")}</p>
+
+        <strong>
+          ${isCorrect
+            ? "Correct answer!"
+            : "Not quite. Keep learning!"}
+        </strong>
+
+        <p>
+          Correct answer: ${escapeHTML(correct || "See explanation")}
+        </p>
+
+        <p>
+          ${escapeHTML(
+            result.explanation || question.explanation || ""
+          )}
+        </p>
+
       </div>`;
 
     $("lessonQuizNext").disabled = false;
 
   } catch (error) {
-    buttons.forEach(button => button.disabled = false);
+    buttons.forEach(button => {
+      button.disabled = false;
+    });
+
     showToast(error.message);
   }
 }
@@ -1351,6 +1648,7 @@ function nextLessonQuiz() {
   if (lessonQuestionIndex < lessonQuestions.length - 1) {
     lessonQuestionIndex++;
     showLessonQuestion();
+
   } else {
     $("lessonQuizArea").innerHTML = `
       <h3>Quiz completed!</h3>
@@ -1360,7 +1658,9 @@ function nextLessonQuiz() {
 
 function closeLesson() {
   lessonRequestVersion++;
+
   $("lessonModal").classList.remove("show");
+
   currentLesson = null;
 }
 
@@ -1387,7 +1687,9 @@ function closePayment() {
 /* MODALS */
 document.querySelectorAll(".modal-overlay").forEach(modal => {
   modal.addEventListener("click", event => {
-    if (event.target === modal) modal.classList.remove("show");
+    if (event.target === modal) {
+      modal.classList.remove("show");
+    }
   });
 });
 
@@ -1405,10 +1707,12 @@ $("subjectSearch").addEventListener("input", filterSubjects);
 
 $("subjectSelect").addEventListener("change", event => {
   const subjectId = event.target.value;
+
   if (!subjectId) {
     clearSubjectFilters();
     return;
   }
+
   selectSubject(Number(subjectId));
 });
 
@@ -1418,41 +1722,69 @@ $("courseSelect").addEventListener("change", event => {
   if (!courseId) {
     activeCourseId = null;
     lessons = [];
+
     resetLessonDropdown();
-    $("learningGrid").innerHTML = '<div class="empty">Choose a course to see its lessons.</div>';
-    updateSelectorHelp("Choose a course to load its available lessons.");
+
+    $("learningGrid").innerHTML =
+      '<div class="empty">Choose a course to see its lessons.</div>';
+
+    updateSelectorHelp(
+      "Choose a course to load its available lessons."
+    );
+
     return;
   }
 
   selectCourse(Number(courseId));
 });
 
-$("lessonSelect").addEventListener("change", handleLessonSelection);
+$("lessonSelect").addEventListener(
+  "change",
+  handleLessonSelection
+);
 
 /* ERROR DISPLAY */
 window.addEventListener("error", event => {
-  console.error("CreateLK Academy error:", event.error || event.message);
+  console.error(
+    "CreateLK Academy error:",
+    event.error || event.message
+  );
 });
 
 window.addEventListener("unhandledrejection", event => {
-  console.error("CreateLK Academy async error:", event.reason);
-  showToast(event.reason?.message || "An unexpected error occurred.");
+  console.error(
+    "CreateLK Academy async error:",
+    event.reason
+  );
+
+  showToast(
+    event.reason?.message || "An unexpected error occurred."
+  );
 });
 
 /* INITIALIZATION */
 async function initializeAcademy() {
   $("year").textContent = new Date().getFullYear();
+
   currentUser = null;
+
   updateAccountUI();
 
-  $("learningGrid").innerHTML = '<div class="empty">Sign in to explore subjects.</div>';
-  $("subjectResultCount").textContent = "Sign in to view subjects.";
+  $("learningGrid").innerHTML =
+    '<div class="empty">Sign in to explore subjects.</div>';
+
+  $("subjectResultCount").textContent =
+    "Sign in to view subjects.";
 
   await restoreSession();
 }
 
 initializeAcademy().catch(error => {
-  console.error("Academy initialization failed:", error);
+  console.error(
+    "Academy initialization failed:",
+    error
+  );
+
   $("learningGrid").innerHTML = `
     <div class="empty">
       The Academy could not start correctly.<br>
