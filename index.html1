@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+  </div><!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -419,7 +419,7 @@ footer{background:#081226;color:#9eabc0;padding:24px;font-size:12px;text-align:c
       </div>
       <div class="language-highlight-note">Learn in the language you prefer.</div>
     </div>
-  </div>
+
 </div>
 
 <main>
@@ -1334,6 +1334,137 @@ async function renderGlobalSearchResults(searchValue) {
           </div>
         </div>`;
     }
+
+    if (matchingLessons.length) {
+      html += `
+        <div style="font-size:12px;font-weight:800;color:var(--navy);margin-bottom:8px">Matching Lessons</div>
+        <div class="global-search-list">
+          ${matchingLessons.map(item => {
+            const locked = String(item.access_type).toLowerCase() === "premium" && !isPremium();
+            const completed = item.completed === true || Number(item.completed) === 1;
+
+            return `
+              <article class="global-search-item">
+                <div style="min-width:0">
+                  <h4>${escapeHTML(item.title)}</h4>
+                  <p>${escapeHTML(item.subject_title)} · ${escapeHTML(item.course_title)}</p>
+                  <div class="global-search-meta">
+                    <span class="tag">Lesson ${item.number} of ${item.total}</span>
+                    ${locked ? '<span class="tag premium">Premium</span>' : ""}
+                    ${completed ? '<span class="tag free">✓ Completed</span>' : ""}
+                  </div>
+                </div>
+                <button class="btn ${locked ? "btn-gold" : "btn-blue"}"
+                  onclick="openGlobalSearchLesson(${item.id})">
+                  ${locked ? "Unlock" : "Open Lesson"}
+                </button>
+              </article>`;
+          }).join("")}
+        </div>`;
+    }
+
+    container.innerHTML = html;
+
+  } catch (error) {
+    if (version !== globalSearchVersion) return;
+
+    container.innerHTML = `
+      <div class="search-no-results">
+        Unable to search lessons: ${escapeHTML(error.message)}
+        <br><br>
+        <button class="btn btn-light" onclick="retryGlobalSearch()">Try Again</button>
+      </div>`;
+  }
+}
+
+function retryGlobalSearch() {
+  globalLessonIndex = [];
+  globalLessonIndexPromise = null;
+  renderGlobalSearchResults($("subjectSearch").value);
+}
+
+function openGlobalSearchLesson(lessonId) {
+  const item = globalLessonIndex.find(entry => Number(entry.id) === Number(lessonId));
+
+  if (!item) {
+    showToast("This lesson is unavailable. Please search again.");
+    return;
+  }
+
+  if (String(item.access_type).toLowerCase() === "premium" && !isPremium()) {
+    openPayment(item);
+    return;
+  }
+
+  openLesson(lessonId);
+}
+
+async function openSearchCourse(subjectId, courseId) {
+  await selectSubject(subjectId);
+  await selectCourse(courseId);
+}
+
+function clearSubjectFilters() {
+  $("subjectSearch").value = "";
+  $("subjectSelect").value = "";
+
+  activeSubjectId = null;
+  activeCourseId = null;
+  selectedLessonId = null;
+
+  courses = [];
+  lessons = [];
+
+  coursesRequestVersion++;
+  lessonsRequestVersion++;
+
+  resetCourseDropdown();
+  resetLessonDropdown();
+
+  $("subjectTools").classList.remove("hidden");
+  $("subjectResultInfo").classList.remove("hidden");
+  $("globalSearchResults").classList.add("hidden");
+  $("globalSearchResults").innerHTML = "";
+  $("hubBreadcrumb").innerHTML = "";
+  $("courseCount").textContent = "—";
+
+  updateSelectorHelp("Search all lessons or choose a subject to see its available languages.");
+  renderSubjectDropdown();
+
+  $("subjectResultCount").textContent = `${subjects.length} available subjects`;
+
+  $("learningGrid").innerHTML = `
+    <div class="empty">
+      <div style="font-size:30px;margin-bottom:8px">📚</div>
+      <strong>Choose a subject to get started.</strong>
+      <p>Available languages will appear here after you select a subject.</p>
+    </div>`;
+}
+
+function renderSubjects() {
+  clearSubjectFilters();
+}
+
+function selectSubject(subjectId) {
+  $("subjectSelect").value = String(subjectId);
+  return loadCoursesForSubject(subjectId);
+}
+
+async function loadCoursesForSubject(subjectId) {
+  const subject = subjects.find(item => Number(item.id) === Number(subjectId));
+  if (!subject) return;
+
+  activeSubjectId = Number(subjectId);
+  activeCourseId = null;
+  selectedLessonId = null;
+
+  courses = [];
+  lessons = [];
+
+  const version = ++coursesRequestVersion;
+  lessonsRequestVersion++;
+
+  resetCourseDropdown();}
 
     if (matchingLessons.length) {
       html += `
